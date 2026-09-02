@@ -1,0 +1,12 @@
+[Unit]
+Description=Kerberos Config Manager
+Wants=bmcweb.service
+After=bmcweb.service
+
+[Service]
+Restart=always
+RestartSec=5
+ExecStart=/usr/bin/phosphor-kerberos-config
+
+[Install]
+WantedBy=multi-user.target
