@@ -71,7 +71,7 @@ class Users : public Interfaces
      */
     Users(sdbusplus::bus_t& bus, const char* path,
           std::vector<std::string> groups, std::vector<std::string> priv,
-	  std::vector<uint8_t> userChannelAccess, bool enabled,
+          std::vector<uint8_t> userChannelAccess, bool enabled,
           std::optional<uint64_t> passwordExpiration, UserMgr& parent);
 
     /** @brief delete user method.
@@ -84,8 +84,8 @@ class Users : public Interfaces
      *
      *  @param[in] value - User privilege
      */
-    std::vector<std::string>
-        userPrivilege(std::vector<std::string> value) override;
+    std::vector<std::string> userPrivilege(
+        std::vector<std::string> value) override;
 
     std::vector<uint8_t> userChannelAccess(void) const override;
     std::vector<uint8_t> userChannelAccess(std::vector<uint8_t> value) override;
