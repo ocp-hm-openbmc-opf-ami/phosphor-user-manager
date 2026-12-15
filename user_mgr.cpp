@@ -100,8 +100,7 @@ static constexpr const char* defaultPWQualityConfigFile =
     "/etc/security/pwquality.conf";
 constexpr const char* pamCommonAuthConf = "/etc/pam.d/common-auth";
 constexpr const char* pamCommonAccountConf = "/etc/pam.d/common-account";
-constexpr const char* ipmiUserDataFile =
-    "/var/lib/ipmi/ipmi_user.json";
+constexpr const char* ipmiUserDataFile = "/var/lib/ipmi/ipmi_user.json";
 constexpr const char* ipmiUserDataBackupFile =
     "/var/lib/ipmi/ipmi_user_backup.json";
 
@@ -112,12 +111,7 @@ typedef struct
 } pamReorder;
 
 typedef enum nss_status (*getRadiusUserInfoType)(
-    char *name,
-    struct passwd *pwd,
-    char *buffer,
-    size_t buflen,
-    int *errnop
-);
+    char* name, struct passwd* pwd, char* buffer, size_t buflen, int* errnop);
 struct privilageStruct
 {
     int privNum;
@@ -559,8 +553,9 @@ void UserMgr::throwForInvalidPrivilege(const std::vector<std::string>& priv,
     }
     for (const auto& iterator : priv)
     {
-        if (!iterator.empty() && (std::find(privMgr.begin(), privMgr.end(),
-                                            iterator) == privMgr.end()))
+        if (!iterator.empty() && iterator != "priv-noaccess" &&
+            (std::find(privMgr.begin(), privMgr.end(), iterator) ==
+             privMgr.end()))
         {
             lg2::error("Invalid privilege '{PRIVILEGE}'", "PRIVILEGE",
                        iterator);
@@ -667,18 +662,19 @@ std::vector<std::string> UserMgr::readAllGroupsOnSystem()
 
 void UserMgr::createUserImpl(const std::string& userName, UserCreateMap props)
 {
-    auto priv = std::get<std::vector<std::string>>(props[UserProperty::Privilege]);
+    auto priv =
+        std::get<std::vector<std::string>>(props[UserProperty::Privilege]);
     auto enabled = std::get<bool>(props[UserProperty::Enabled]);
     auto groupNames =
         std::get<std::vector<std::string>>(props[UserProperty::GroupNames]);
-     auto userChannelAccess =
+    auto userChannelAccess =
         std::get<std::vector<uint8_t>>(props[UserProperty::UserChannelAccess]);
     auto passwordExpiration = getDefaultPasswordExpiration();
     if (props.contains(UserProperty::PasswordExpiration))
         passwordExpiration =
             std::get<uint64_t>(props[UserProperty::PasswordExpiration]);
 
-    throwForInvalidPrivilege(std::vector<std::string>{priv},userName);
+    throwForInvalidPrivilege(std::vector<std::string>{priv}, userName);
     throwForInvalidGroups(groupNames);
     // All user management lock has to be based on /etc/shadow
     // TODO  phosphor-user-manager#10 phosphor::user::shadow::Lock lock{};
@@ -692,7 +688,7 @@ void UserMgr::createUserImpl(const std::string& userName, UserCreateMap props)
 
     // treat privilege as a group - This is to avoid using different file to
     // store the same.
-    if (!priv.empty())
+    if (!priv.empty() && !priv[0].empty() && priv[0] != "priv-noaccess")
     {
         if (groups.size() != 0)
         {
@@ -716,9 +712,10 @@ void UserMgr::createUserImpl(const std::string& userName, UserCreateMap props)
     tempObjPath /= userName;
     std::string userObj(tempObjPath);
     std::sort(groupNames.begin(), groupNames.end());
-    usersList.emplace(userName, std::make_unique<phosphor::user::Users>(
-                                    bus, userObj.c_str(), groupNames,priv,
-				    userChannelAccess, enabled, passwordExpiration, *this));
+    usersList.emplace(
+        userName, std::make_unique<phosphor::user::Users>(
+                      bus, userObj.c_str(), groupNames, priv, userChannelAccess,
+                      enabled, passwordExpiration, *this));
     serializer.store();
     lg2::info("User '{USERNAME}' created successfully", "USERNAME", userName);
 
@@ -726,13 +723,16 @@ void UserMgr::createUserImpl(const std::string& userName, UserCreateMap props)
 }
 
 void UserMgr::createUser(std::string userName,
-                         std::vector<std::string> groupNames, std::vector<std::string> priv,
-			 std::vector<uint8_t> userChannelAccess, bool enabled)
+                         std::vector<std::string> groupNames,
+                         std::vector<std::string> priv,
+                         std::vector<uint8_t> userChannelAccess, bool enabled)
 {
     UserCreateMap props;
-    props[UserProperty::GroupNames] =  std::vector<std::string>(std::move(groupNames));
+    props[UserProperty::GroupNames] =
+        std::vector<std::string>(std::move(groupNames));
     props[UserProperty::Privilege] = std::vector<std::string>(std::move(priv));
-    props[UserProperty::UserChannelAccess] = std::vector<uint8_t>(std::move(userChannelAccess));
+    props[UserProperty::UserChannelAccess] =
+        std::vector<uint8_t>(std::move(userChannelAccess));
     props[UserProperty::Enabled] = enabled;
 
     createUserImpl(userName, props);
@@ -1042,11 +1042,11 @@ void UserMgr::renameUser(std::string userName, std::string newUserName)
     newUserRef->snmpAccessEnableStatus(snmpAccessEnableStatus);
     if (!mailid.empty())
     {
-	    newUserRef->smtpMailID(mailid);
+        newUserRef->smtpMailID(mailid);
     }
     /* If the user is named and identified as an SNMP user, it also needs to be
      * renamed */
-    renameSnmpUser(userName, newUserName,snmpAccessEnableStatus);
+    renameSnmpUser(userName, newUserName, snmpAccessEnableStatus);
     return;
 }
 
@@ -1132,7 +1132,7 @@ void UserMgr::updateGroupsAndPriv(const std::string& userName,
 
     // treat privilege as a group - This is to avoid using different file to
     // store the same.
-    if (!priv.empty())
+    if (!priv.empty() && !priv[0].empty() && priv[0] != "priv-noaccess")
     {
         if (groups.size() != 0)
         {
@@ -1456,8 +1456,8 @@ bool UserMgr::otpValidationPasswordUpdate(std::string userName, std::string otp,
     return false;
 }
 
-std::map<std::string, std::string>
-    UserMgr::readPamConfigFile(const std::string& filePath)
+std::map<std::string, std::string> UserMgr::readPamConfigFile(
+    const std::string& filePath)
 {
     std::map<std::string, std::string> config;
     std::ifstream ifs(filePath);
@@ -1497,9 +1497,10 @@ int UserMgr::setPamModuleConfValue(const std::string& confFile,
                    "FILENAME", confFile);
         // Delete the unused tmp file
         if (std::remove(tmpConfFile.c_str()) != 0)
-	{
-	  lg2::error("Failed to remove temporary file {TMPFILE}", "TMPFILE", tmpConfFile);
-	}
+        {
+            lg2::error("Failed to remove temporary file {TMPFILE}", "TMPFILE",
+                       tmpConfFile);
+        }
         return failure;
     }
     std::string line;
@@ -1545,10 +1546,11 @@ int UserMgr::setPamModuleConfValue(const std::string& confFile,
         }
     }
     // No changes, so delete the unused tmp file
-     if (std::remove(tmpConfFile.c_str()) != 0)
-     {
-       lg2::error("Failed to remove temporary file {TMPFILE}", "TMPFILE", tmpConfFile);
-     }
+    if (std::remove(tmpConfFile.c_str()) != 0)
+    {
+        lg2::error("Failed to remove temporary file {TMPFILE}", "TMPFILE",
+                   tmpConfFile);
+    }
     return failure;
 }
 
@@ -2116,7 +2118,8 @@ uint8_t UserMgr::getChannelFromIP(const std::string& targetIp)
             continue;
 
         std::string ifaceName(ifa->ifa_name);
-        /* Extract base interface name (strip VLAN suffix) e.g., eth1.1 -> eth1 */
+        /* Extract base interface name (strip VLAN suffix) e.g., eth1.1 -> eth1
+         */
         std::string baseIface = ifaceName;
         size_t dotPos = baseIface.find('.');
         if (dotPos != std::string::npos)
@@ -2169,207 +2172,226 @@ uint8_t UserMgr::getChannelFromIP(const std::string& targetIp)
     return std::numeric_limits<uint8_t>::max();
 }
 
-UserInfoMap UserMgr::getUserInfo(std::string userName,  std::string ipAddress)
+UserInfoMap UserMgr::getUserInfo(std::string userName, std::string ipAddress)
 {
-    struct privilageStruct privBuf[3] = {
-        {1, "priv-admin"}, {2, "priv-operator"}, {3, "priv-user"}};
+    struct privilageStruct privBuf[4] = {{1, "priv-admin"},
+                                         {2, "priv-operator"},
+                                         {3, "priv-user"},
+                                         {4, "priv-noaccess"}};
     UserInfoMap userInfo;
     int userID = 0, retval = 0;
     std::vector<uint8_t> userChannelAccess;
     uint8_t channelNo = getChannelFromIP(ipAddress);
     std::vector<uint8_t> currentPamOrder;
     currentPamOrder = getPamOrder();
-    for (uint8_t value : currentPamOrder){
-    if(value == 1){
-	    if (isUserExist(userName) &&
-			    channelNo != std::numeric_limits<uint8_t>::max())
-	    {
-		    const auto& user = usersList[userName];
-		    userChannelAccess.resize(std::max(userChannelAccess.size(),
-					    static_cast<size_t>(channelNo + 1)));
-		    userChannelAccess = user.get()->userChannelAccess();
-		    if (userChannelAccess[channelNo])
-		    {
-			    std::vector<std::string> priv = user.get()->userPrivilege();
-			    priv.resize(
-					    std::max(priv.size(), static_cast<size_t>(channelNo + 1)));
-			    userInfo.emplace("UserPrivilege", priv[channelNo]);
-			    userInfo.emplace("UserGroups", user.get()->userGroups());
-			    userInfo.emplace("UserEnabled", user.get()->userEnabled());
-			    userInfo.emplace("UserLockedForFailedAttempt",
-					    user.get()->userLockedForFailedAttempt());
-			    userInfo.emplace("UserPasswordExpired",
-					    user.get()->userPasswordExpired());
-			    userInfo.emplace("RemoteUser", false);
-                userInfo.emplace("UserType", std::string("internal"));
-			    return userInfo;
-		    }
-	    }
-    else
-    continue;
-    }
-    if(value == 2)
+    for (uint8_t value : currentPamOrder)
     {
-        auto primaryGid = getPrimaryGroup(userName);
-	int Gid = int(primaryGid);
-	DbusUserObj objects = getPrivilegeMapperObject();
-        std::string ldapConfigPath;
-        std::string userPrivilege;
-
-        try
+        if (value == 1)
         {
-            for (const auto& [path, interfaces] : objects)
+            if (isUserExist(userName) &&
+                channelNo != std::numeric_limits<uint8_t>::max())
             {
-                auto it = interfaces.find("xyz.openbmc_project.Object.Enable");
-                if (it != interfaces.end())
+                const auto& user = usersList[userName];
+                userChannelAccess.resize(
+                    std::max(userChannelAccess.size(),
+                             static_cast<size_t>(channelNo + 1)));
+                userChannelAccess = user.get()->userChannelAccess();
+                if (userChannelAccess[channelNo])
                 {
-                    auto propIt = it->second.find("Enabled");
-                    if (propIt != it->second.end() &&
-                        std::get<bool>(propIt->second))
-                    {
-                        ldapConfigPath = path.str + '/';
-                        break;
-                    }
+                    std::vector<std::string> priv = user.get()->userPrivilege();
+                    priv.resize(std::max(priv.size(),
+                                         static_cast<size_t>(channelNo + 1)));
+                    userInfo.emplace("UserPrivilege", priv[channelNo]);
+                    userInfo.emplace("UserGroups", user.get()->userGroups());
+                    userInfo.emplace("UserEnabled", user.get()->userEnabled());
+                    userInfo.emplace("UserLockedForFailedAttempt",
+                                     user.get()->userLockedForFailedAttempt());
+                    userInfo.emplace("UserPasswordExpired",
+                                     user.get()->userPasswordExpired());
+                    userInfo.emplace("RemoteUser", false);
+                    userInfo.emplace("UserType", std::string("internal"));
+                    return userInfo;
                 }
             }
-            if (ldapConfigPath.empty())
-            {
+            else
                 continue;
-            }
+        }
+        if (value == 2)
+        {
+            auto primaryGid = getPrimaryGroup(userName);
+            int Gid = int(primaryGid);
+            DbusUserObj objects = getPrivilegeMapperObject();
+            std::string ldapConfigPath;
+            std::string userPrivilege;
 
-            std::string userType;
-            if (ldapConfigPath.find("active_directory") != std::string::npos)
+            try
             {
-                userType = "ad";
-            }
-            else if (ldapConfigPath.find("openldap") != std::string::npos)
-            {
-                userType = "ldap";
-            }
-            for (const auto& [path, interfaces] : objects)
-            {
-                if (!path.str.starts_with(ldapConfigPath))
+                for (const auto& [path, interfaces] : objects)
+                {
+                    auto it =
+                        interfaces.find("xyz.openbmc_project.Object.Enable");
+                    if (it != interfaces.end())
+                    {
+                        auto propIt = it->second.find("Enabled");
+                        if (propIt != it->second.end() &&
+                            std::get<bool>(propIt->second))
+                        {
+                            ldapConfigPath = path.str + '/';
+                            break;
+                        }
+                    }
+                }
+                if (ldapConfigPath.empty())
                 {
                     continue;
                 }
 
-                auto it = interfaces.find(
-                    "xyz.openbmc_project.User.PrivilegeMapperEntry");
-                if (it != interfaces.end())
+                std::string userType;
+                if (ldapConfigPath.find("active_directory") !=
+                    std::string::npos)
                 {
-                    std::string privilege;
-                    std::string groupName;
-
-                    for (const auto& [propName, propValue] : it->second)
+                    userType = "ad";
+                }
+                else if (ldapConfigPath.find("openldap") != std::string::npos)
+                {
+                    userType = "ldap";
+                }
+                for (const auto& [path, interfaces] : objects)
+                {
+                    if (!path.str.starts_with(ldapConfigPath))
                     {
-                        if (propName == "GroupName")
-                        {
-                            groupName = std::get<std::string>(propValue);
-                        }
-                        else if (propName == "Privilege")
-                        {
-                            privilege = std::get<std::string>(propValue);
-                        }
+                        continue;
                     }
 
-                    if (!groupName.empty() && !privilege.empty() &&
-                        isGroupMember(userName, primaryGid, groupName))
+                    auto it = interfaces.find(
+                        "xyz.openbmc_project.User.PrivilegeMapperEntry");
+                    if (it != interfaces.end())
                     {
-                        userPrivilege = privilege;
+                        std::string privilege;
+                        std::string groupName;
+
+                        for (const auto& [propName, propValue] : it->second)
+                        {
+                            if (propName == "GroupName")
+                            {
+                                groupName = std::get<std::string>(propValue);
+                            }
+                            else if (propName == "Privilege")
+                            {
+                                privilege = std::get<std::string>(propValue);
+                            }
+                        }
+
+                        if (!groupName.empty() && !privilege.empty() &&
+                            isGroupMember(userName, primaryGid, groupName))
+                        {
+                            userPrivilege = privilege;
+                            break;
+                        }
+                    }
+                    if (!userPrivilege.empty())
+                    {
                         break;
                     }
                 }
+
                 if (!userPrivilege.empty())
                 {
+                    userInfo.emplace("UserPrivilege", userPrivilege);
+                    userInfo.emplace("RemoteUser", true);
+                    userInfo.emplace("UserType", userType);
                     break;
                 }
-            }
-
-            if (!userPrivilege.empty())
-	    {
-		    userInfo.emplace("UserPrivilege", userPrivilege);
-		    userInfo.emplace("RemoteUser", true);
-            userInfo.emplace("UserType", userType);
-		    break;
-	    }
-	    else
-	    {
-		    if(Gid > 100)
-		    {
-			    lg2::warning("LDAP group privilege mapping does not exist, "
-					    "default \"priv-user\" is used");
-			    userInfo.emplace("UserPrivilege", "priv-user");
-			    userInfo.emplace("RemoteUser", true);
-                userInfo.emplace("UserType", userType);
-		    }
-		    else
-			    continue;
-	    }
-        }
-        catch (const std::bad_variant_access& e)
-        {
-            lg2::error("Error while accessing variant: {ERR}", "ERR", e);
-            elog<InternalFailure>();
-        }
-    }
-    if(value == 3)
-    {
-        auto primaryGid = getPrimaryGroup(userName);
-        int primaryPriv = (int)primaryGid;
-        bool radiusEnableStatus = false;
-        std::unique_ptr<void, int(*)(void *)> bnss_radius_handle(dlopen("/usr/lib/libnss_radius.so", RTLD_LAZY), dlclose);
-        if (bnss_radius_handle)
-        {
-            int (*getRadiusEnableDbusProperty)(bool*) = reinterpret_cast <int (*)(bool*)> (dlsym(bnss_radius_handle.get(), "getRadiusEnableDbusProperty"));
-            if (NULL != getRadiusEnableDbusProperty)
-            {
-                retval = getRadiusEnableDbusProperty(&radiusEnableStatus);
-                if (!((retval < 0) || (radiusEnableStatus == false)))
+                else
                 {
-	            getRadiusUserInfoType getRadiusUserInfo = reinterpret_cast <getRadiusUserInfoType> (dlsym(bnss_radius_handle.get(), "_nss_radius_getpwnam_r"));
-		    if (getRadiusUserInfo) {
-                      struct passwd pwd;
-                      char nameBuf[MAX_USER_NAME_LEN]={0};
-                      pwd.pw_name = nameBuf;
-                      char buf[MAX_USER_NAME_LEN];
-                      int err = 0;
-                      getRadiusUserInfo(const_cast<char *>(userName.c_str()), &pwd, buf, sizeof(buf), &err);
-                      userID = pwd.pw_uid;
-                      primaryPriv = pwd.pw_gid;
-                    if (userID >= 9000)
+                    if (Gid > 100)
                     {
-                        int iter = 0;
-                        for (iter = 0;
-                             iter <
-                             ((signed)(sizeof(privBuf) / sizeof(privBuf[0])));
-                             iter++)
+                        lg2::warning(
+                            "LDAP group privilege mapping does not exist, "
+                            "default \"priv-user\" is used");
+                        userInfo.emplace("UserPrivilege", "priv-user");
+                        userInfo.emplace("RemoteUser", true);
+                        userInfo.emplace("UserType", userType);
+                    }
+                    else
+                        continue;
+                }
+            }
+            catch (const std::bad_variant_access& e)
+            {
+                lg2::error("Error while accessing variant: {ERR}", "ERR", e);
+                elog<InternalFailure>();
+            }
+        }
+        if (value == 3)
+        {
+            auto primaryGid = getPrimaryGroup(userName);
+            int primaryPriv = (int)primaryGid;
+            bool radiusEnableStatus = false;
+            std::unique_ptr<void, int (*)(void*)> bnss_radius_handle(
+                dlopen("/usr/lib/libnss_radius.so", RTLD_LAZY), dlclose);
+            if (bnss_radius_handle)
+            {
+                int (*getRadiusEnableDbusProperty)(bool*) =
+                    reinterpret_cast<int (*)(bool*)>(
+                        dlsym(bnss_radius_handle.get(),
+                              "getRadiusEnableDbusProperty"));
+                if (NULL != getRadiusEnableDbusProperty)
+                {
+                    retval = getRadiusEnableDbusProperty(&radiusEnableStatus);
+                    if (!((retval < 0) || (radiusEnableStatus == false)))
+                    {
+                        getRadiusUserInfoType getRadiusUserInfo =
+                            reinterpret_cast<getRadiusUserInfoType>(
+                                dlsym(bnss_radius_handle.get(),
+                                      "_nss_radius_getpwnam_r"));
+                        if (getRadiusUserInfo)
                         {
-                            if (primaryPriv == privBuf[iter].privNum)
+                            struct passwd pwd;
+                            char nameBuf[MAX_USER_NAME_LEN] = {0};
+                            pwd.pw_name = nameBuf;
+                            char buf[MAX_USER_NAME_LEN];
+                            int err = 0;
+                            getRadiusUserInfo(
+                                const_cast<char*>(userName.c_str()), &pwd, buf,
+                                sizeof(buf), &err);
+                            userID = pwd.pw_uid;
+                            primaryPriv = pwd.pw_gid;
+                            if (userID >= 9000)
                             {
-                                userInfo.emplace("UserPrivilege",
-                                                 privBuf[iter].privStr);
-                                userInfo.emplace("RemoteUser", true);
-                                userInfo.emplace("UserType", std::string("radius"));
-                                return userInfo;
+                                int iter = 0;
+                                for (iter = 0;
+                                     iter < ((signed)(sizeof(privBuf) /
+                                                      sizeof(privBuf[0])));
+                                     iter++)
+                                {
+                                    if (primaryPriv == privBuf[iter].privNum)
+                                    {
+                                        userInfo.emplace("UserPrivilege",
+                                                         privBuf[iter].privStr);
+                                        userInfo.emplace("RemoteUser", true);
+                                        userInfo.emplace("UserType",
+                                                         std::string("radius"));
+                                        return userInfo;
+                                    }
+                                    else
+                                        continue;
+                                }
                             }
-			    else
-		            continue;
+                            else
+                                continue;
                         }
                     }
-		    else
-	            	continue;
-		    }
+                    else
+                        continue;
+                }
+                else
+                    continue;
             }
-	    else
-	    continue;
+            else
+                continue;
         }
-	  else
-	  continue;
     }
-      	else
-	continue;
-  }
-  }
     return userInfo;
 }
 
@@ -2540,6 +2562,11 @@ void UserMgr::initUserObjects(void)
         }
         for (auto& grp : privMgr)
         {
+            // priv-noaccess is a pseudo-privilege, not a backing Linux group
+            if (grp == "priv-noaccess")
+            {
+                continue;
+            }
             std::vector<std::string> grpUsersList = getUsersInGroup(grp);
             groupLists.emplace(grp, grpUsersList);
         }
@@ -2552,40 +2579,39 @@ void UserMgr::initUserObjects(void)
             bool snmpAccessEnableStatus = false;
             std::string mailId;
             if (!userJsonOpt)
-	    {
-		    lg2::warning(
-				    "User JSON backup file missing or invalid, SNMP access state will default to false");
-		    if (std::filesystem::exists(ipmiUserDataFile))
-		    {
-			    try
-			    {
-				    std::filesystem::copy_file(
-						    ipmiUserDataFile,
-						    ipmiUserDataBackupFile,
-						    std::filesystem::copy_options::overwrite_existing);
+            {
+                lg2::warning(
+                    "User JSON backup file missing or invalid, SNMP access state will default to false");
+                if (std::filesystem::exists(ipmiUserDataFile))
+                {
+                    try
+                    {
+                        std::filesystem::copy_file(
+                            ipmiUserDataFile, ipmiUserDataBackupFile,
+                            std::filesystem::copy_options::overwrite_existing);
 
-				    /* File copied successfully from ipmi_user.json
-				     * to backup file. Retry reading backup file
-				     * to complete initialization */
+                        /* File copied successfully from ipmi_user.json
+                         * to backup file. Retry reading backup file
+                         * to complete initialization */
 
-				    // Retry reading the backup file after copy
-				    userJsonOpt = readJsonFile(ipmiUserDataBackupFile);
-			    }
-			    catch (const std::filesystem::filesystem_error& e)
-			    {
-				    lg2::error("Failed to copy {SRC} to {DST}: {ERROR}",
-						    "SRC", ipmiUserDataFile,
-						    "DST", ipmiUserDataBackupFile,
-						    "ERROR", e.what());
-			    }
-		    }
-		    else
-		    {
-			    lg2::error("Source file also not found: {PATH}",
-					    "PATH", ipmiUserDataFile);
-		    }
-	    }
-            nlohmann::json userJson = userJsonOpt.value_or(nlohmann::json::array());
+                        // Retry reading the backup file after copy
+                        userJsonOpt = readJsonFile(ipmiUserDataBackupFile);
+                    }
+                    catch (const std::filesystem::filesystem_error& e)
+                    {
+                        lg2::error("Failed to copy {SRC} to {DST}: {ERROR}",
+                                   "SRC", ipmiUserDataFile, "DST",
+                                   ipmiUserDataBackupFile, "ERROR", e.what());
+                    }
+                }
+                else
+                {
+                    lg2::error("Source file also not found: {PATH}", "PATH",
+                               ipmiUserDataFile);
+                }
+            }
+            nlohmann::json userJson =
+                userJsonOpt.value_or(nlohmann::json::array());
             for (const auto& entry : userJson)
             {
                 if (!entry.contains("user_name") || entry["user_name"] != user)
@@ -2675,16 +2701,17 @@ void UserMgr::initUserObjects(void)
             std::string objPath(tempObjPath);
             std::sort(userGroups.begin(), userGroups.end());
 
-            usersList.emplace(user, std::make_unique<phosphor::user::Users>(
-                                        bus, objPath.c_str(), userGroups,
-                                        userPriv, userChannelAccess, isUserEnabled(user),
-                                        getPasswordExpiration(user), *this));
-	    auto& userObj = usersList.at(user);
-	    userObj->snmpAccessEnableStatus(snmpAccessEnableStatus);
-	    if (!mailId.empty())
-	    {
-		    userObj->smtpMailID(mailId);
-	    }
+            usersList.emplace(user,
+                              std::make_unique<phosphor::user::Users>(
+                                  bus, objPath.c_str(), userGroups, userPriv,
+                                  userChannelAccess, isUserEnabled(user),
+                                  getPasswordExpiration(user), *this));
+            auto& userObj = usersList.at(user);
+            userObj->snmpAccessEnableStatus(snmpAccessEnableStatus);
+            if (!mailId.empty())
+            {
+                userObj->smtpMailID(mailId);
+            }
         }
     }
 }
@@ -2719,8 +2746,8 @@ UserMgr::UserMgr(sdbusplus::asio::connection* asyncBus,
     /*Initialize, 'systemBus' member with the provided asynchronous bus pointer,
        'bus' member with the reference to the synchronous bus, 'path' member
        with the provided D-Bus object path */
-    systemBus(asyncBus), bus(syncBus), path(path),
-    serializer(mfaConfPath), faillockConfigFile(defaultFaillockConfigFile),
+    systemBus(asyncBus), bus(syncBus), path(path), serializer(mfaConfPath),
+    faillockConfigFile(defaultFaillockConfigFile),
     pwHistoryConfigFile(defaultPWHistoryConfigFile),
     pwQualityConfigFile(defaultPWQualityConfigFile)
 
