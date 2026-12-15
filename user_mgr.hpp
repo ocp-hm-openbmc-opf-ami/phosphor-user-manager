@@ -155,11 +155,14 @@ using PropertyName = std::string;
 using ServiceEnabled = bool;
 using PasswordExpiration = uint64_t;
 
-using UserInfo = std::variant<Privilege, GroupList, UserEnabled, PasswordExpiration>;
+using UserInfo =
+    std::variant<Privilege, GroupList, UserEnabled, PasswordExpiration>;
 
 using UserInfoMap = std::map<PropertyName, UserInfo>;
 
-using UserCreateMap = std::map<UserProperty, std::variant<std::string,std::vector<std::string>, std::vector<uint8_t>, bool, uint64_t>>;
+using UserCreateMap =
+    std::map<UserProperty, std::variant<std::string, std::vector<std::string>,
+                                        std::vector<uint8_t>, bool, uint64_t>>;
 
 using DbusUserObjPath = sdbusplus::message::object_path;
 
@@ -668,8 +671,8 @@ class UserMgr : public Ifaces
      *  @param[in] filePath - absolute path to the PAM config file
      *  @return std::map<std::string, std::string> - map of key=value pairs
      */
-    std::map<std::string, std::string>
-        readPamConfigFile(const std::string& filePath);
+    std::map<std::string, std::string> readPamConfigFile(
+        const std::string& filePath);
 
     /** @brief set pam argument value
      *  method to set argument value in pam configuration
@@ -823,7 +826,7 @@ class UserMgr : public Ifaces
     JsonSerializer serializer;
     /** @brief privilege manager container */
     const std::vector<std::string> privMgr = {"priv-admin", "priv-operator",
-                                              "priv-user"};
+                                              "priv-user", "priv-noaccess"};
 
     /** @brief groups manager container */
     std::vector<std::string> groupsMgr = {"web", "redfish", "ipmi", "ssh",

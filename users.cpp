@@ -69,8 +69,8 @@ static constexpr auto secretKeyTempPath =
  *  @param[in] parent - user manager - parent object
  */
 Users::Users(sdbusplus::bus_t& bus, const char* path,
-             std::vector<std::string> groups, std::vector<std::string> priv, 
-	     std::vector<uint8_t> channelAccess, bool enabled,
+             std::vector<std::string> groups, std::vector<std::string> priv,
+             std::vector<uint8_t> channelAccess, bool enabled,
              std::optional<uint64_t> passwordExpiration, UserMgr& parent) :
     Interfaces(bus, path, Interfaces::action::defer_emit),
     userName(sdbusplus::message::object_path(path).filename()), manager(parent)

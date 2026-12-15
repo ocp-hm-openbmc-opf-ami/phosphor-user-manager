@@ -15,7 +15,7 @@
 #include <set>
 #include <string>
 
-#define MIN_IPV6_LEN 3 
+#define MIN_IPV6_LEN 3
 
 namespace phosphor
 {
@@ -88,7 +88,9 @@ class Config : public Ifaces
            std::string ldapBaseDN, std::string&& ldapBindDNPassword,
            ConfigIface::SearchScope ldapSearchScope, ConfigIface::Type ldapType,
            bool ldapServiceEnabled, std::string groupNameAttribute,
-           std::string userNameAttribute, bool enableKerberos,std::string saslMech,std::string saslRealM,std::string krb5CCName, ConfigMgr& parent);
+           std::string userNameAttribute, bool enableKerberos,
+           std::string saslMech, std::string saslRealM, std::string krb5CCName,
+           ConfigMgr& parent);
 
     /** @brief Constructor to put object onto bus at a D-Bus path.
      *  @param[in] bus - Bus to attach to.
@@ -102,19 +104,19 @@ class Config : public Ifaces
            const char* caCertFile, const char* certFile,
            ConfigIface::Type ldapType, ConfigMgr& parent);
 
+    using ConfigIface::enableKerberos;
     using ConfigIface::groupNameAttribute;
+    using ConfigIface::krB5CCName;
     using ConfigIface::ldapBaseDN;
     using ConfigIface::ldapBindDN;
     using ConfigIface::ldapBindDNPassword;
     using ConfigIface::ldapSearchScope;
     using ConfigIface::ldapServerURI;
     using ConfigIface::ldapType;
-    using ConfigIface::setPropertyByName;
-    using ConfigIface::userNameAttribute;
-    using ConfigIface::enableKerberos;
-    using ConfigIface::krB5CCName;
     using ConfigIface::saslMech;
     using ConfigIface::saslRealm;
+    using ConfigIface::setPropertyByName;
+    using ConfigIface::userNameAttribute;
     using EnableIface::enabled;
 
     /** @brief Update the Server URI property.
@@ -305,6 +307,7 @@ class Config : public Ifaces
         "priv-admin",
         "priv-operator",
         "priv-user",
+        "priv-noaccess",
     };
 
     /** @brief React to InterfaceAdded signal
